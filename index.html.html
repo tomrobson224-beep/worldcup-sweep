@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Cup 2026 — Live Leaderboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --gold: #c9a84c; --gold-light: #f0d080;
+  --green-dark: #0a2e0a;
+  --pitch-line: rgba(255,255,255,0.1);
+  --tier-heavy: #c9303a; --tier-contender: #e87c2a;
+  --tier-dark: #4a9fd4; --tier-slug: #888;
+  --card-bg: rgba(10,46,10,0.75);
+  --border: rgba(201,168,76,0.2);
+  --border-hi: rgba(201,168,76,0.5);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Inter',sans-serif; background:var(--green-dark); color:#fff; min-height:100vh; }
+.pitch-bg { position:fixed; inset:0; z-index:0;
+  background: repeating-linear-gradient(180deg,var(--green-dark) 0,var(--green-dark) 60px,#0c340c 60px,#0c340c 120px);
+  opacity:0.6; pointer-events:none; }
+.pitch-lines { position:fixed; inset:0; z-index:0;
+  background-image:linear-gradient(90deg,var(--pitch-line) 1px,transparent 1px),linear-gradient(180deg,var(--pitch-line) 1px,transparent 1px);
+  background-size:120px 120px; pointer-events:none; }
+.wrap { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:0 20px 60px; }
+
+header { text-align:center; padding:40px 20px 28px; border-bottom:1px solid var(--border); margin-bottom:36px; }
+.trophy { font-size:48px; display:block; margin-bottom:10px; filter:drop-shadow(0 0 16px rgba(201,168,76,0.5)); }
+h1 { font-family:'Bebas Neue',sans-serif; font-size:clamp(36px,7vw,72px); letter-spacing:4px;
+  background:linear-gradient(135deg,var(--gold-light),var(--gold),#a07020);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; line-height:1; margin-bottom:6px; }
+.subtitle { font-size:13px; letter-spacing:5px; text-transform:uppercase; color:rgba(255,255,255,0.45); font-weight:300; }
+
+.status-bar { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:32px; flex-wrap:wrap; }
+.status-chip { display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.06);
+  border:1px solid rgba(255,255,255,0.1); border-radius:100px; padding:7px 14px; font-size:12px; }
+.live-dot { width:8px; height:8px; border-radius:50%; background:#4caf50; animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.refresh-btn { padding:7px 16px; font-size:12px; font-weight:500; letter-spacing:0.5px; text-transform:uppercase;
+  background:rgba(201,168,76,0.12); border:1px solid rgba(201,168,76,0.35); color:var(--gold-light);
+  border-radius:100px; cursor:pointer; transition:all 0.2s; }
+.refresh-btn:hover { background:rgba(201,168,76,0.22); }
+.refresh-btn:disabled { opacity:0.5; cursor:not-allowed; }
+
+.section-title { font-family:'Bebas Neue',sans-serif; font-size:24px; letter-spacing:3px; color:var(--gold);
+  margin-bottom:16px; display:flex; align-items:center; gap:10px; }
+.section-title::after { content:''; flex:1; height:1px; background:linear-gradient(90deg,rgba(201,168,76,0.4),transparent); }
+
+/* LEADERBOARD */
+.lb-header-row { display:grid; grid-template-columns:44px 1fr 56px 56px 56px 80px;
+  align-items:center; gap:8px; padding:4px 16px; margin-bottom:4px;
+  font-size:11px; letter-spacing:1px; text-transform:uppercase; color:rgba(255,255,255,0.35); }
+.lb-row { display:grid; grid-template-columns:44px 1fr 56px 56px 56px 80px;
+  align-items:center; gap:8px; padding:12px 16px; margin-bottom:6px;
+  background:var(--card-bg); border:1px solid var(--border); border-radius:10px; transition:border-color 0.2s; }
+.lb-row:hover { border-color:var(--border-hi); }
+.lb-row.rank-1 { border-color:rgba(201,168,76,0.65); background:rgba(20,60,10,0.9); }
+.lb-row.rank-2 { border-color:rgba(192,192,192,0.4); }
+.lb-row.rank-3 { border-color:rgba(180,120,50,0.4); }
+.rank-badge { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-family:'Bebas Neue',sans-serif; font-size:16px; background:rgba(255,255,255,0.08); }
+.rank-1 .rank-badge { background:linear-gradient(135deg,var(--gold-light),var(--gold)); color:#1a3a0a; }
+.rank-2 .rank-badge { background:linear-gradient(135deg,#e0e0e0,#a0a0a0); color:#333; }
+.rank-3 .rank-badge { background:linear-gradient(135deg,#e0a060,#b06820); color:#3a1a00; }
+.player-name-lb { font-weight:500; font-size:15px; }
+.player-teams-lb { font-size:11px; color:rgba(255,255,255,0.3); margin-top:2px; }
+.stat-cell { text-align:center; font-size:14px; font-weight:500; color:rgba(255,255,255,0.65); }
+.stat-cell.pts { font-family:'Bebas Neue',sans-serif; font-size:22px; color:var(--gold); text-align:right; }
+
+/* RESULTS GRID */
+.results-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; margin-bottom:48px; }
+.team-result-card { background:var(--card-bg); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.team-result-card.has-results { border-color:rgba(201,168,76,0.3); }
+.trc-header { display:flex; align-items:center; justify-content:space-between;
+  padding:10px 14px; background:rgba(0,0,0,0.2); border-bottom:1px solid rgba(255,255,255,0.05); }
+.trc-name { font-size:14px; font-weight:500; }
+.tier-pill { font-size:10px; font-weight:600; letter-spacing:1px; text-transform:uppercase;
+  padding:3px 8px; border-radius:100px; }
+.tier-pill.heavyweight { background:rgba(201,48,58,0.2); color:#e87878; }
+.tier-pill.contender { background:rgba(232,124,42,0.2); color:#f0a060; }
+.tier-pill.darkhorse { background:rgba(74,159,212,0.2); color:#7dc0e8; }
+.tier-pill.slug { background:rgba(136,136,136,0.2); color:#aaa; }
+.trc-body { padding:10px 14px; }
+.owner-row { font-size:11px; color:rgba(255,255,255,0.38); margin-bottom:8px; letter-spacing:0.5px; text-transform:uppercase; }
+.match-row { display:flex; align-items:center; justify-content:space-between;
+  padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05); font-size:13px; }
+.match-row:last-child { border-bottom:none; }
+.match-vs { color:rgba(255,255,255,0.55); flex:1; }
+.match-score { font-weight:500; margin:0 10px; font-size:13px; }
+.result-badge { font-size:11px; font-weight:700; letter-spacing:1px; padding:2px 8px; border-radius:4px; min-width:28px; text-align:center; }
+.result-badge.W { background:rgba(40,160,60,0.25); color:#6de88a; }
+.result-badge.D { background:rgba(200,160,40,0.2); color:#e8d060; }
+.result-badge.L { background:rgba(180,40,40,0.2); color:#e87878; }
+.result-badge.TBD { background:rgba(255,255,255,0.06); color:rgba(255,255,255,0.3); }
+.trc-footer { display:flex; justify-content:space-between; align-items:center; padding:8px 14px;
+  background:rgba(0,0,0,0.15); border-top:1px solid rgba(255,255,255,0.05);
+  font-size:12px; color:rgba(255,255,255,0.4); }
+.trc-pts { font-family:'Bebas Neue',sans-serif; font-size:18px; color:var(--gold); }
+
+.scoring-key { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-bottom:32px; }
+.score-chip { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1);
+  border-radius:100px; padding:6px 14px; font-size:12px; font-weight:500; }
+
+.loading { text-align:center; padding:60px 20px; color:rgba(255,255,255,0.4); font-size:14px; }
+.error-msg { text-align:center; padding:40px 20px; color:#e87878; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="pitch-bg"></div>
+<div class="pitch-lines"></div>
+<div class="wrap">
+
+  <header>
+    <span class="trophy">🏆</span>
+    <h1>Live Group Stage Leaderboard</h1>
+    <p class="subtitle">World Cup 2026 &nbsp;·&nbsp; Office Sweep &nbsp;·&nbsp; Auto-Updated</p>
+  </header>
+
+  <div class="status-bar">
+    <div class="status-chip"><div class="live-dot"></div> Live data via openfootball</div>
+    <div class="status-chip" id="matchCount">Loading...</div>
+    <div class="status-chip" id="lastRefresh">—</div>
+    <button class="refresh-btn" id="refreshBtn" onclick="fetchAndRender()">↺ Refresh Now</button>
+  </div>
+
+  <div class="scoring-key">
+    <div class="score-chip">⚽ Win = 3 pts</div>
+    <div class="score-chip">🤝 Draw = 1 pt</div>
+    <div class="score-chip">❌ Loss = 0 pts</div>
+    <div class="score-chip">Auto-refreshes every 5 mins</div>
+  </div>
+
+  <div class="section-title">Standings</div>
+  <div class="lb-header-row">
+    <div></div><div>Player</div>
+    <div style="text-align:center">W</div>
+    <div style="text-align:center">D</div>
+    <div style="text-align:center">L</div>
+    <div style="text-align:right">Pts</div>
+  </div>
+  <div id="leaderboard"><div class="loading">Fetching live results...</div></div>
+
+  <div class="section-title" style="margin-top:40px">Team Results</div>
+  <div id="resultsGrid"><div class="loading">Loading team data...</div></div>
+
+</div>
+
+<script>
+// ── Sweep assignments ──────────────────────────────────────────────────────────
+const PLAYERS = {
+  Adam:   [{team:"Norway",tier:"contender"},{team:"Uruguay",tier:"contender"},{team:"Paraguay",tier:"slug"},{team:"Congo DR",tier:"slug"}],
+  Harry:  [{team:"England",tier:"heavyweight"},{team:"Korea",tier:"slug"},{team:"Egypt",tier:"slug"},{team:"Sweden",tier:"darkhorse"}],
+  Nathan: [{team:"Japan",tier:"contender"},{team:"Belgium",tier:"contender"},{team:"Ecuador",tier:"darkhorse"},{team:"Bosnia Herzegovina",tier:"slug"}],
+  Tim:    [{team:"Argentina",tier:"heavyweight"},{team:"Croatia",tier:"darkhorse"},{team:"Iraq",tier:"slug"},{team:"Czechia",tier:"slug"}],
+  Nicole: [{team:"USA",tier:"contender"},{team:"Portugal",tier:"contender"},{team:"Austria",tier:"slug"},{team:"Australia",tier:"slug"}],
+  Robbo:  [{team:"Colombia",tier:"contender"},{team:"Netherlands",tier:"contender"},{team:"Scotland",tier:"slug"},{team:"Iran",tier:"slug"}],
+  Sam:    [{team:"Spain",tier:"heavyweight"},{team:"Saudi Arabia",tier:"slug"},{team:"Jordan",tier:"slug"},{team:"Cote D'Ivoire",tier:"slug"}],
+  Kim:    [{team:"Mexico",tier:"contender"},{team:"Morocco",tier:"contender"},{team:"South Africa",tier:"slug"},{team:"Switzerland",tier:"darkhorse"}],
+  Kate:   [{team:"Brazil",tier:"heavyweight"},{team:"Canada",tier:"slug"},{team:"Panama",tier:"slug"},{team:"Qatar",tier:"slug"}],
+  Ash:    [{team:"Germany",tier:"heavyweight"},{team:"Algeria",tier:"slug"},{team:"Turkey",tier:"darkhorse"},{team:"Senegal",tier:"darkhorse"}],
+  Monty:  [{team:"France",tier:"heavyweight"},{team:"Ghana",tier:"slug"},{team:"Tunisia",tier:"slug"},{team:"New Zealand",tier:"slug"}]
+};
+
+const TIER_LABELS = {heavyweight:"Heavyweight",contender:"Contender",darkhorse:"Dark Horse",slug:"Slug"};
+
+// Map sweep team names → API team names
+const NAME_MAP = {
+  "Korea":              "South Korea",
+  "Bosnia Herzegovina": "Bosnia & Herzegovina",
+  "Czechia":            "Czech Republic",
+  "Congo DR":           "DR Congo",
+  "Cote D'Ivoire":      "Ivory Coast"
+};
+function toApiName(n) { return NAME_MAP[n] || n; }
+
+// ── Data & state ───────────────────────────────────────────────────────────────
+let matchData = []; // raw matches from API with scores
+
+async function fetchAndRender() {
+  const btn = document.getElementById('refreshBtn');
+  btn.disabled = true;
+  btn.textContent = 'Refreshing...';
+  try {
+    const res = await fetch('https://raw.githubusercontent.com/openfootball/worldcup.json/master/2026/worldcup.json?nocache=' + Date.now());
+    if (!res.ok) throw new Error('Network error');
+    const data = await res.json();
+    matchData = data.matches;
+    render();
+    const now = new Date();
+    document.getElementById('lastRefresh').textContent =
+      'Updated ' + now.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});
+    const played = matchData.filter(m => m.score).length;
+    document.getElementById('matchCount').textContent = played + ' matches played';
+  } catch(e) {
+    document.getElementById('leaderboard').innerHTML =
+      '<div class="error-msg">Could not fetch live data. Check your connection and try refreshing.</div>';
+  }
+  btn.disabled = false;
+  btn.textContent = '↺ Refresh Now';
+}
+
+// Returns array of {opponent, score, result:'W'|'D'|'L'|'TBD'} for a team
+function getTeamMatches(sweepName) {
+  const apiName = toApiName(sweepName);
+  return matchData
+    .filter(m => m.team1 === apiName || m.team2 === apiName)
+    .map(m => {
+      const isHome = m.team1 === apiName;
+      const opponent = isHome ? m.team2 : m.team1;
+      if (!m.score) return { opponent, score: null, result: 'TBD', date: m.date };
+      const gf = isHome ? m.score.ft[0] : m.score.ft[1];
+      const ga = isHome ? m.score.ft[1] : m.score.ft[0];
+      const result = gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+      return { opponent, score: `${gf}–${ga}`, result, date: m.date };
+    });
+}
+
+function teamPoints(sweepName) {
+  return getTeamMatches(sweepName).reduce((s,m) => s + (m.result==='W'?3:m.result==='D'?1:0), 0);
+}
+
+function playerStats(name) {
+  let w=0,d=0,l=0,pts=0;
+  PLAYERS[name].forEach(({team}) => {
+    getTeamMatches(team).forEach(m => {
+      if(m.result==='W'){w++;pts+=3;}
+      else if(m.result==='D'){d++;pts+=1;}
+      else if(m.result==='L'){l++;}
+    });
+  });
+  return {w,d,l,pts};
+}
+
+function render() {
+  renderLeaderboard();
+  renderResultsGrid();
+}
+
+function renderLeaderboard() {
+  const lb = document.getElementById('leaderboard');
+  const sorted = Object.keys(PLAYERS).sort((a,b) => {
+    const pa = playerStats(a), pb = playerStats(b);
+    if(pb.pts !== pa.pts) return pb.pts - pa.pts;
+    if(pb.w !== pa.w) return pb.w - pa.w;
+    return pb.d - pa.d;
+  });
+
+  let html = '';
+  let lastPts=-1, displayRank=0, actualRank=0;
+  sorted.forEach(name => {
+    actualRank++;
+    const s = playerStats(name);
+    if(s.pts !== lastPts){ displayRank=actualRank; lastPts=s.pts; }
+    const rankClass = displayRank<=3 ? `rank-${displayRank}` : '';
+    const teamNames = PLAYERS[name].map(t=>t.team).join(', ');
+    html += `<div class="lb-row ${rankClass}">
+      <div class="rank-badge">${displayRank}</div>
+      <div>
+        <div class="player-name-lb">${name}</div>
+        <div class="player-teams-lb">${teamNames}</div>
+      </div>
+      <div class="stat-cell">${s.w}</div>
+      <div class="stat-cell">${s.d}</div>
+      <div class="stat-cell">${s.l}</div>
+      <div class="stat-cell pts">${s.pts}</div>
+    </div>`;
+  });
+  lb.innerHTML = html;
+}
+
+function renderResultsGrid() {
+  const grid = document.getElementById('resultsGrid');
+  let html = '';
+  Object.entries(PLAYERS).forEach(([name, teams]) => {
+    teams.forEach(({team, tier}) => {
+      const matches = getTeamMatches(team);
+      const pts = teamPoints(team);
+      const hasResults = matches.some(m=>m.result!=='TBD');
+      let matchHtml = '';
+      if(matches.length === 0) {
+        matchHtml = `<div class="match-row"><span class="match-vs" style="color:rgba(255,255,255,0.25)">No matches found</span></div>`;
+      } else {
+        matches.forEach(m => {
+          matchHtml += `<div class="match-row">
+            <span class="match-vs">vs ${m.opponent}</span>
+            <span class="match-score">${m.score||'–'}</span>
+            <span class="result-badge ${m.result}">${m.result}</span>
+          </div>`;
+        });
+      }
+      html += `<div class="team-result-card ${hasResults?'has-results':''}">
+        <div class="trc-header">
+          <span class="trc-name">${team}</span>
+          <span class="tier-pill ${tier}">${TIER_LABELS[tier]}</span>
+        </div>
+        <div class="trc-body">
+          <div class="owner-row">Owner: ${name}</div>
+          ${matchHtml}
+        </div>
+        <div class="trc-footer">
+          <span>${matches.filter(m=>m.result!=='TBD').length} of ${matches.length} played</span>
+          <span class="trc-pts">${pts} pts</span>
+        </div>
+      </div>`;
+    });
+  });
+  grid.innerHTML = html;
+}
+
+// Initial load + auto-refresh every 5 minutes
+fetchAndRender();
+setInterval(fetchAndRender, 5 * 60 * 1000);
+</script>
+</body>
+</html>
